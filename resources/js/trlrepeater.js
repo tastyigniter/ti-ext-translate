@@ -1,127 +1,137 @@
-+function ($) {
+/*
+ * Translatable repeater field control
+ *
+ * Data attributes:
+ * - data-control="trlrepeater" - enables the control on the wrapper of a repeater
+ * - data-locale-active - the initially active locale
+ *
+ * Repeater item fields use data-control="translatable-repeater", with the visible
+ * input in data-placeholder-field and one hidden [data-locale-value] input per locale.
+ */
+;(function () {
     "use strict";
 
-    // TRLREPEATER CLASS DEFINITION
-    // ============================
+    // TRLText and TRLRepeater both add this script: only register once
+    if (ti.widget.definition('trlRepeater')) return
 
-    var TRLRepeater = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.$dropdown = $('[data-locale-dropdown]', this.$el)
-        this.$activeButton = $('[data-locale-toggle]', this.$el)
-        this.activeLocale = options.localeActive
+    const {data: getData} = ti.utils
 
-        this.init()
+    class TRLRepeater {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.activeLocale = options.localeActive
+            this.loadedFields = new WeakSet()
+            this.inputBindings = []
+
+            this.init()
+        }
+
+        init() {
+            this.translatable = ti.widget.getOrCreate(this.el, 'translatable')
+
+            this.bindLocaleInput()
+
+            this.onSetLocale = (event) => this.setActiveLocale(event.detail.locale)
+            this.onItemAdded = () => this.bindLocaleInput()
+
+            this.el.addEventListener('ti:translatable.setLocale', this.onSetLocale)
+            window.addEventListener('ti:repeater.itemAdded', this.onItemAdded)
+
+            this.onDispose = () => this.dispose()
+            this.el.addEventListener('ti:control.dispose', this.onDispose, {once: true})
+        }
+
+        dispose() {
+            this.el.removeEventListener('ti:translatable.setLocale', this.onSetLocale)
+            window.removeEventListener('ti:repeater.itemAdded', this.onItemAdded)
+
+            this.inputBindings.forEach(({field, placeholder, handler}) => {
+                field.classList.remove('trl-loaded')
+                if (placeholder) placeholder.removeEventListener('input', handler)
+            })
+            this.inputBindings = []
+
+            ti.widget.forget(this.el, 'trlRepeater')
+
+            this.translatable = null
+            this.activeLocale = null
+            this.el = null
+            this.options = null
+        }
+
+        getFields() {
+            return Array.from(this.el.querySelectorAll(this.options.translatableSelector))
+        }
+
+        getPlaceholder(field) {
+            const selector = getData(field, 'placeholder-field')
+            return selector ? document.querySelector(selector) : null
+        }
+
+        setActiveLocale(locale) {
+            this.activeLocale = locale
+
+            this.getFields().forEach((field) => {
+                const placeholder = this.getPlaceholder(field),
+                    activeField = field.querySelector('[data-locale-value="'+locale+'"]')
+
+                if (placeholder) placeholder.value = activeField ? activeField.value : ''
+            })
+        }
+
+        bindLocaleInput() {
+            this.getFields().forEach((field) => {
+                if (this.loadedFields.has(field)) return
+                this.loadedFields.add(field)
+                field.classList.add('trl-loaded')
+
+                const placeholder = this.getPlaceholder(field)
+                if (!placeholder) {
+                    this.inputBindings.push({field, placeholder: null, handler: null})
+                    return
+                }
+
+                const handler = () => {
+                    field.querySelectorAll('[data-locale-value="'+this.activeLocale+'"]').forEach((el) => {
+                        el.value = placeholder.value
+                    })
+                }
+
+                placeholder.addEventListener('input', handler)
+                this.inputBindings.push({field, placeholder, handler})
+            })
+        }
     }
 
     TRLRepeater.DEFAULTS = {
         localeActive: 'en',
-        translatableSelector: '[data-control=translatable-repeater]'
+        translatableSelector: '[data-control=translatable-repeater]',
     }
 
-    TRLRepeater.prototype.init = function () {
-        this.$el.translatable()
+    ti.widget('trlRepeater', TRLRepeater, {selector: '[data-control="trlrepeater"]'})
 
-        this.bindLocaleInput()
+    // Rename each repeater item's locale inputs to TRLTranslate[<field>][<item index>][...]
+    const renamedInputs = new WeakSet()
 
-        this.$el.on('setLocale.ti.translatable', this.onSetLocale.bind(this))
+    ti.render(() => {
+        document.querySelectorAll('[data-control="translatable-repeater"]').forEach((field) => {
+            const placeholderSelector = getData(field, 'placeholder-field'),
+                placeholder = placeholderSelector ? document.querySelector(placeholderSelector) : null,
+                fieldName = placeholder ? getData(placeholder, 'translatable-repeater') : undefined
 
-        $(window).on('repeaterItemAdded', this.bindLocaleInput.bind(this))
-    }
+            field.querySelectorAll('[data-locale-value]').forEach((input) => {
+                if (renamedInputs.has(input)) return
+                renamedInputs.add(input)
 
-    TRLRepeater.prototype.dispose = function () {
-        this.$el.off('setLocale.ti.translatable', this.onSetLocale.bind(this))
-
-        this.$el.removeData('ti.trlRepeater')
-
-        this.$dropdown = null
-        this.$activeLocale = null
-        this.activeLocale = null
-        this.$el = null
-
-        this.options = null
-    }
-
-    TRLRepeater.prototype.onSetLocale = function (event, locale, localeValue) {
-        this.activeLocale = locale
-
-        $(this.options.translatableSelector, this.$el).each(function () {
-            var $el = $(this),
-                $placeholder = $($el.data('placeholderField')),
-                $activeField = $el.find('[data-locale-value="'+locale+'"]')
-
-            $placeholder.val($activeField.val());
-        })
-    }
-
-    TRLRepeater.prototype.bindLocaleInput = function () {
-        var self = this
-
-        $(this.options.translatableSelector, this.$el).each(function () {
-            var $el = $(this),
-                $placeholder = $($el.data('placeholderField'))
-
-            if (!$el.hasClass('trl-loaded')) {
-                $el.addClass('trl-loaded')
-
-                $placeholder.on('input', function () {
-                    $el.find('[data-locale-value="'+self.activeLocale+'"]').val(this.value)
-                })
-            }
-        })
-    }
-
-    // TRLREPEATER PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.trlRepeater
-
-    $.fn.trlRepeater = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.trlRepeater')
-            var options = $.extend({}, TRLRepeater.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.trlRepeater', (data = new TRLRepeater(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.trlRepeater.Constructor = TRLRepeater
-
-    // TRLREPEATER NO CONFLICT
-    // =================
-
-    $.fn.trlRepeater.noConflict = function () {
-        $.fn.trlRepeater = old
-        return this
-    }
-
-    // TRLREPEATER DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="trlrepeater"]').trlRepeater()
-
-        $('[data-control="translatable-repeater"]').each(function () {
-            var $el = $(this)
-
-            $el.find('[data-locale-value]').each(function () {
-                var $input = $(this),
-                    $parent = $input.closest('[data-item-index]'),
-                    inputName = $input.attr('name'),
+                const parent = input.closest('[data-item-index]'),
+                    inputName = input.getAttribute('name') || '',
                     postName = inputName.substr(0, inputName.indexOf('[')),
                     postNameLength = postName.length,
-                    fieldName = $($el.data('placeholderField')).data('translatableRepeater')
+                    itemIndex = parent ? getData(parent, 'item-index') : undefined
 
-                if ($input.data('ti.trlRepeaterValue')) return;
-                $input.data('ti.trlRepeaterValue', true)
-                $input.attr('name', inputName.slice(0, postNameLength)+'['+fieldName+']['+$parent.data('itemIndex')+']'+inputName.slice(postNameLength))
+                input.setAttribute('name', inputName.slice(0, postNameLength)+'['+fieldName+']['+itemIndex+']'+inputName.slice(postNameLength))
             })
         })
     })
-
-}(window.jQuery);
+})();

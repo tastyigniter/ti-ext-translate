@@ -1,134 +1,157 @@
-+function ($) {
+/*
+ * Translatable field control
+ *
+ * Data attributes:
+ * - data-control="translatable" - enables the control on an element
+ * - data-locale-active - the initially active locale
+ * - data-placeholder-field - selector of the visible input that edits the active locale
+ *
+ * Events (on the control element, not bubbling):
+ * - ti:translatable.setLocale - detail: {locale, value}
+ *
+ * JavaScript API:
+ * const translatable = ti.widget.getOrCreate(el, 'translatable')
+ * translatable.setLocale('fr')
+ * translatable.getLocaleValue('fr') / translatable.setLocaleValue(value[, locale])
+ */
+;(function () {
     "use strict";
 
-    // TRANSLATABLE CLASS DEFINITION
-    // ============================
+    const {data: getData} = ti.utils
 
-    var Translatable = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.$dropdown = $('[data-locale-dropdown]', this.$el)
-        this.$activeButton = $('[data-locale-toggle]', this.$el)
-        this.$placeholder = $(this.options.placeholderField)
+    class Translatable {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.dropdowns = Array.from(this.el.querySelectorAll('[data-locale-dropdown]'))
+            this.activeButtons = Array.from(this.el.querySelectorAll('[data-locale-toggle]'))
+            this.placeholder = this.options.placeholderField ? document.querySelector(this.options.placeholderField) : null
 
-        this.activeLocale = this.options.localeActive
-        this.$activeField = this.getLocaleElement(this.activeLocale)
+            this.activeLocale = this.options.localeActive
 
-        this.$activeButton.text(this.activeLocale)
+            this.init()
+        }
 
-        this.toggleActiveLocale(this.activeLocale)
+        init() {
+            this.setButtonText(this.activeLocale)
+            this.toggleActiveLocale(this.activeLocale)
 
-        this.$dropdown.on('click', '[data-locale-switch]', this.$activeButton, this.onSwitchLocale.bind(this));
+            this.dropdowns.forEach((dropdown) => {
+                ti.on(dropdown, 'click', '[data-locale-switch]', (event, target) => this.onSwitchLocale(event, target))
+            })
 
-        this.bindLocaleInput()
+            this.bindLocaleInput()
 
-        // Text typed (or filled in) before this script ran never fired the
-        // input event below, so copy it across now.
-        if (this.$activeField && this.$placeholder.length && this.$placeholder.val() !== this.$activeField.val())
-            this.$activeField.val(this.$placeholder.val())
+            // Text typed (or filled in) before this script ran never fired the
+            // input event below, so copy it across now.
+            if (this.placeholder && this.getLocaleElement(this.activeLocale)
+                && this.placeholder.value !== this.getLocaleValue(this.activeLocale))
+                this.setLocaleValue(this.placeholder.value)
+
+            this.onDispose = () => this.dispose()
+            this.el.addEventListener('ti:control.dispose', this.onDispose, {once: true})
+        }
+
+        dispose() {
+            this.dropdowns.forEach((dropdown) => ti.off(dropdown, 'click'))
+            if (this.placeholder && this.onPlaceholderInput) {
+                this.placeholder.removeEventListener('input', this.onPlaceholderInput)
+                this.placeholder.removeEventListener('change', this.onPlaceholderInput)
+            }
+
+            ti.widget.forget(this.el, 'translatable')
+
+            this.el = null
+            this.dropdowns = null
+            this.activeButtons = null
+            this.placeholder = null
+            this.options = null
+        }
+
+        onSwitchLocale(event, target) {
+            const currentLocale = this.activeLocale,
+                selectedLocale = getData(target, 'locale-switch')
+
+            this.toggleActiveLocale(selectedLocale)
+
+            if (selectedLocale !== currentLocale) {
+                this.setLocale(selectedLocale)
+            }
+
+            // Ctrl/Cmd + click switches every translatable field in the form
+            if (event.ctrlKey || event.metaKey) {
+                event.preventDefault()
+                const form = this.el.closest('form')
+                if (form) {
+                    form.querySelectorAll('[data-locale-switch="'+selectedLocale+'"]').forEach((el) => {
+                        if (el !== target) el.click()
+                    })
+                }
+            }
+        }
+
+        bindLocaleInput() {
+            if (!this.placeholder) return
+
+            this.onPlaceholderInput = () => this.setLocaleValue(this.placeholder.value)
+            this.placeholder.addEventListener('input', this.onPlaceholderInput)
+            this.placeholder.addEventListener('change', this.onPlaceholderInput)
+        }
+
+        setButtonText(locale) {
+            this.activeButtons.forEach((button) => {
+                button.textContent = locale
+            })
+        }
+
+        toggleActiveLocale(locale) {
+            this.dropdowns.forEach((dropdown) => {
+                dropdown.querySelectorAll('[data-locale-switch]').forEach((el) => {
+                    el.classList.toggle('active', getData(el, 'locale-switch') === locale)
+                })
+            })
+        }
+
+        getLocaleElements(locale) {
+            return Array.from(this.el.querySelectorAll('[data-locale-value="'+locale+'"]'))
+        }
+
+        getLocaleElement(locale) {
+            return this.getLocaleElements(locale)[0] || null
+        }
+
+        getLocaleValue(locale) {
+            const el = this.getLocaleElement(locale)
+            return el ? el.value : null
+        }
+
+        setLocaleValue(value, locale) {
+            this.getLocaleElements(locale || this.activeLocale).forEach((el) => {
+                el.value = value
+            })
+        }
+
+        setLocale(locale) {
+            this.activeLocale = locale
+
+            const value = this.getLocaleValue(locale)
+
+            this.setButtonText(locale)
+            if (this.placeholder) this.placeholder.value = value === null ? '' : value
+
+            ti.trigger(this.el, 'ti:translatable.setLocale', {locale, value}, {bubbles: false, cancelable: false})
+
+            // Former jQuery event, for code still listening with $(el).on('setLocale.ti.translatable')
+            if (ti.compat && ti.compat.jQuery) {
+                ti.compat.jQuery(this.el).triggerHandler('setLocale.ti.translatable', [locale, value])
+            }
+        }
     }
 
     Translatable.DEFAULTS = {
         localeActive: 'en',
-        placeholderField: null
+        placeholderField: null,
     }
 
-    Translatable.prototype.onSwitchLocale = function (event) {
-        var currentLocale = event.data.text(),
-            selectedLocale = $(event.currentTarget).data('locale-switch')
-
-        this.toggleActiveLocale(selectedLocale)
-
-        if (selectedLocale !== currentLocale) {
-            this.setLocale(selectedLocale)
-        }
-
-        if (event.ctrlKey || event.metaKey) {
-            event.preventDefault()
-            this.$el.closest('form').find('[data-locale-switch="'+selectedLocale+'"]').trigger('click')
-        }
-    }
-
-    Translatable.prototype.bindLocaleInput = function () {
-        var self = this
-
-        this.$placeholder.on('input change', function () {
-            if (self.$activeField)
-                self.$activeField.val(this.value)
-        })
-    }
-
-    Translatable.prototype.toggleActiveLocale = function (locale) {
-        this.$dropdown.find('[data-locale-switch]').each(function () {
-            $(this).removeClass('active')
-
-            if ($(this).data('localeSwitch') === locale)
-                $(this).addClass('active')
-        })
-    }
-
-    Translatable.prototype.getLocaleElement = function (locale) {
-        var el = this.$el.find('[data-locale-value="'+locale+'"]')
-        return el.length ? el : null
-    }
-
-    Translatable.prototype.getLocaleValue = function (locale) {
-        var value = this.getLocaleElement(locale)
-        return value ? value.val() : null
-    }
-
-    Translatable.prototype.setLocaleValue = function (value, locale) {
-        if (locale) {
-            var el = this.getLocaleElement(locale)
-            el ? el.val(value) : null
-        } else {
-            this.$activeField.val(value)
-        }
-    }
-
-    Translatable.prototype.setLocale = function (locale) {
-        this.activeLocale = locale
-        this.$activeField = this.getLocaleElement(locale)
-
-        this.$activeButton.text(locale)
-        this.$placeholder.val(this.getLocaleValue(locale))
-
-        this.$el.trigger('setLocale.ti.translatable', [locale, this.getLocaleValue(locale)])
-    }
-
-    // TRANSLATABLE PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.translatable
-
-    $.fn.translatable = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.translatable')
-            var options = $.extend({}, Translatable.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.translatable', (data = new Translatable(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.translatable.Constructor = Translatable
-
-    // TRANSLATABLE NO CONFLICT
-    // =================
-
-    $.fn.translatable.noConflict = function () {
-        $.fn.translatable = old
-        return this
-    }
-
-    // TRANSLATABLE DATA-API
-    // ===============
-    $(document).render(function () {
-        $('[data-control="translatable"]').translatable();
-    })
-
-}(window.jQuery);
+    ti.widget('translatable', Translatable)
+})();
