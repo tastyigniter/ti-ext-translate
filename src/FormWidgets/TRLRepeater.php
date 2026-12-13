@@ -78,7 +78,14 @@ class TRLRepeater extends Repeater
             'textarea',
         ];
 
-        foreach ($this->itemDefinitions['fields'] as &$field) {
+        // Rows of a relation are saved on the related model: only its translatable attributes get a translation.
+        $rowAttributes = $this->getRowTranslatableAttributes();
+
+        foreach ($this->itemDefinitions['fields'] as $name => &$field) {
+            if (is_array($rowAttributes) && !in_array($name, $rowAttributes, true)) {
+                continue;
+            }
+
             if (in_array($field['type'], $translatableFields)) {
                 $field['type'] = 'trl'.$field['type'];
                 $field['controlType'] = 'translatable-repeater';
@@ -87,6 +94,23 @@ class TRLRepeater extends Repeater
                 ]);
             }
         }
+    }
+
+    /**
+     * Returns the attributes the related row model translates, or null when the rows are not a relation.
+     */
+    protected function getRowTranslatableAttributes(): ?array
+    {
+        $relationName = (string)($this->valueFrom ?: $this->fieldName);
+        if (!$this->model || $relationName === '' || !$this->model->hasRelation($relationName)) {
+            return null;
+        }
+
+        $related = $this->model->makeRelation($relationName);
+
+        return $related->methodExists('getTranslatableAttributes')
+            ? $related->getTranslatableAttributes()
+            : [];
     }
 
     #[Override]

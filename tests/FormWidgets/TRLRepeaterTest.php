@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Igniter\Translate\Tests\FormWidgets;
 
 use Igniter\Admin\Classes\FormField;
+use Igniter\Cart\Http\Controllers\MenuOptions;
 use Igniter\Cart\Http\Controllers\Menus;
+use Igniter\Cart\Models\MenuOption;
 use Igniter\Flame\Database\Model;
 use Igniter\System\Facades\Assets;
 use Igniter\Translate\FormWidgets\TRLRepeater;
@@ -88,6 +90,27 @@ it('processes item definitions correctly in TRLRepeater', function(): void {
     expect($itemDefinitionsValue['fields'][0]['type'])->toBe('trltext')
         ->and($itemDefinitionsValue['fields'][1]['type'])->toBe('trltextarea')
         ->and($itemDefinitionsValue['fields'][2]['type'])->toBe('dropdown');
+});
+
+it('makes only the translatable attributes of related rows translatable', function(): void {
+    $formField = new FormField('values', 'Values');
+    $formField->valueFrom = 'option_values';
+    $trlRepeater = new TRLRepeater(resolve(MenuOptions::class), $formField, [
+        'model' => MenuOption::factory()->create(),
+        'form' => [
+            'fields' => [
+                'name' => ['type' => 'text', 'attributes' => []],
+                'sku' => ['type' => 'text', 'attributes' => []],
+                'price' => ['type' => 'currency', 'attributes' => []],
+            ],
+        ],
+    ]);
+
+    $fields = (new ReflectionClass($trlRepeater))->getProperty('itemDefinitions')->getValue($trlRepeater)['fields'];
+
+    expect($fields['name']['type'])->toBe('trltext')
+        ->and($fields['sku']['type'])->toBe('text')
+        ->and($fields['price']['type'])->toBe('currency');
 });
 
 it('processes save value correctly in TRLRepeater when locale is supported', function(): void {
