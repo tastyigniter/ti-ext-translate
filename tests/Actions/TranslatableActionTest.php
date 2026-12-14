@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Igniter\Translate\Tests\Actions;
 
 use Igniter\Flame\Database\Model;
+use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Flame\Translation\Localization;
 use Igniter\Translate\Actions\TranslatableAction;
 use Mockery;
 use ReflectionClass;
 
 beforeEach(function(): void {
+    // These tests cover the admin, where the active locale is the session language.
+    Igniter::partialMock()->shouldReceive('runningInAdmin')->andReturnTrue()->byDefault();
     $this->model = Mockery::mock(Model::class)->makePartial();
     $this->localization = Mockery::mock(Localization::class);
     app()->instance('translator.localization', $this->localization);
@@ -442,3 +445,30 @@ it('returns the model attribute for the active locale when no translation is sto
     expect($action->getAttributeTranslatedValue('content'))->toBe('Stored in the main table')
         ->and($action->getAttributeTranslatedValue('content', 'en'))->toBe('Stored in the main table');
 });
+
+it('follows the application locale on the storefront and the session language in the admin', function(bool $inAdmin, string $expected): void {
+    Igniter::partialMock()->shouldReceive('runningInAdmin')->andReturn($inAdmin);
+    app()->setLocale('de');
+    $model = Mockery::mock(Model::class)->makePartial();
+    $model->shouldReceive('bindEvent');
+
+    $action = new class($model) extends TranslatableAction
+    {
+        public function activeLocale(): string
+        {
+            return $this->translatableActiveLocale;
+        }
+
+        protected function storeTranslatableAttributes($locale = null) {}
+
+        protected function loadTranslatableAttributes($locale = null): array
+        {
+            return [];
+        }
+    };
+
+    expect($action->activeLocale())->toBe($expected);
+})->with([
+    'storefront' => [false, 'de'],
+    'admin' => [true, 'fr'],
+]);

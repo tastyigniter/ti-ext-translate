@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Translate\Tests\Actions;
 
 use Igniter\Flame\Database\Model;
+use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Flame\Translation\Localization;
 use Igniter\Translate\Actions\TranslatableModel;
 use Igniter\Translate\Models\Attribute;
@@ -13,6 +14,8 @@ use Mockery;
 use ReflectionClass;
 
 beforeEach(function(): void {
+    // These tests cover the admin, where the active locale is the session language.
+    Igniter::partialMock()->shouldReceive('runningInAdmin')->andReturnTrue()->byDefault();
     $this->model = Mockery::mock(Model::class)->makePartial();
     $this->localization = Mockery::mock(Localization::class);
     app()->instance('translator.localization', $this->localization);
