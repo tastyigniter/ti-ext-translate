@@ -31,6 +31,12 @@ parameters:
 			path: src/FormWidgets/TRLMarkdownEditor.php
 
 		-
+			message: '#^Call to an undefined method Igniter\\Flame\\Database\\Model\:\:getTranslatableAttributes\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/FormWidgets/TRLRepeater.php
+
+		-
 			message: '#^Call to an undefined method Igniter\\Flame\\Database\\Model\:\:setAttributeTranslatedValue\(\)\.$#'
 			identifier: method.notFound
 			count: 1

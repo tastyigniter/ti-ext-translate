@@ -7,6 +7,7 @@ namespace Igniter\Translate\FormWidgets;
 use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Classes\FormField;
 use Igniter\Admin\FormWidgets\Repeater;
+use Igniter\Flame\Database\Model;
 use Igniter\System\Models\Language;
 use Illuminate\Support\Str;
 use Override;
@@ -101,8 +102,8 @@ class TRLRepeater extends Repeater
      */
     protected function getRowTranslatableAttributes(): ?array
     {
-        $relationName = (string)($this->valueFrom ?: $this->fieldName);
-        if (!$this->model || $relationName === '' || !$this->model->hasRelation($relationName)) {
+        $relationName = $this->valueFrom ?: $this->fieldName;
+        if (!$this->model instanceof Model || $relationName === '' || !$this->model->hasRelation($relationName)) {
             return null;
         }
 

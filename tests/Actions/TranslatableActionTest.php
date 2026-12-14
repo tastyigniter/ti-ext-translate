@@ -459,7 +459,7 @@ it('follows the application locale on the storefront and the session language in
             return $this->translatableActiveLocale;
         }
 
-        protected function storeTranslatableAttributes($locale = null) {}
+        protected function storeTranslatableAttributes($locale = null): void {}
 
         protected function loadTranslatableAttributes($locale = null): array
         {
