@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Translate\Actions;
 
 use Igniter\Flame\Database\Model;
+use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\System\Actions\ModelAction;
 use Igniter\System\Models\Translation;
 use Illuminate\Database\Eloquent\Collection;
@@ -85,7 +86,11 @@ abstract class TranslatableAction extends ModelAction
     public function initTranslatableLocale(): void
     {
         $localization = app('translator.localization');
-        $this->translatableActiveLocale = $localization->getLocale();
+        // The storefront may pick the language from the request or the browser, which only sets the
+        // application locale. The admin keeps the session language its translatable fields edit in.
+        $this->translatableActiveLocale = Igniter::runningInAdmin()
+            ? $localization->getLocale()
+            : app()->getLocale();
         $this->translatableDefaultLocale = $localization->getDefaultLocale();
     }
 

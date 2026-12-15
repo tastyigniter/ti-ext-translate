@@ -6,6 +6,7 @@ namespace Igniter\Translate\Tests;
 
 use Igniter\Admin\Widgets\Form;
 use Igniter\Translate\Classes\EventRegistry;
+use Igniter\Translate\Classes\TranslatedValueRules;
 use Igniter\Translate\Extension;
 use Igniter\Translate\FormWidgets\TRLMarkdownEditor;
 use Igniter\Translate\FormWidgets\TRLRepeater;
@@ -14,6 +15,7 @@ use Igniter\Translate\FormWidgets\TRLText;
 use Igniter\Translate\FormWidgets\TRLTextarea;
 use Illuminate\Support\Facades\Event;
 use Mockery;
+use stdClass;
 
 beforeEach(function(): void {
     $this->extension = new Extension(app());
@@ -53,6 +55,23 @@ it('boots translatable models in boot method', function(): void {
     app()->instance(EventRegistry::class, $eventRegistry);
 
     $this->extension->boot();
+});
+
+it('extends form request validator with translated value rules in boot method', function(): void {
+    $eventRegistry = Mockery::mock(EventRegistry::class);
+    $eventRegistry->shouldReceive('bootTranslatableModels')->once();
+    app()->instance(EventRegistry::class, $eventRegistry);
+
+    $dataHolder = new stdClass;
+    $dataHolder->rules = ['name' => ['required']];
+    $translatedValueRules = Mockery::mock(TranslatedValueRules::class);
+    $translatedValueRules->shouldReceive('extendValidator')->with($dataHolder)->once();
+    app()->instance(TranslatedValueRules::class, $translatedValueRules);
+    Event::forget('system.formRequest.extendValidator');
+
+    $this->extension->boot();
+
+    Event::dispatch('system.formRequest.extendValidator', [new stdClass, $dataHolder]);
 });
 
 it('registers form widgets correctly in registerFormWidgets method', function(): void {

@@ -7,6 +7,7 @@ namespace Igniter\Translate;
 use Igniter\Admin\Widgets\Form;
 use Igniter\System\Classes\BaseExtension;
 use Igniter\Translate\Classes\EventRegistry;
+use Igniter\Translate\Classes\TranslatedValueRules;
 use Igniter\Translate\FormWidgets\TRLMarkdownEditor;
 use Igniter\Translate\FormWidgets\TRLRepeater;
 use Igniter\Translate\FormWidgets\TRLRichEditor;
@@ -38,6 +39,10 @@ class Extension extends BaseExtension
     public function boot(): void
     {
         resolve(EventRegistry::class)->bootTranslatableModels();
+
+        Event::listen('system.formRequest.extendValidator', function($request, $dataHolder): void {
+            resolve(TranslatedValueRules::class)->extendValidator($dataHolder);
+        });
     }
 
     #[Override]

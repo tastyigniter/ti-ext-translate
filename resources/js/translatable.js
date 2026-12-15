@@ -21,6 +21,11 @@
         this.$dropdown.on('click', '[data-locale-switch]', this.$activeButton, this.onSwitchLocale.bind(this));
 
         this.bindLocaleInput()
+
+        // Text typed (or filled in) before this script ran never fired the
+        // input event below, so copy it across now.
+        if (this.$activeField && this.$placeholder.length && this.$placeholder.val() !== this.$activeField.val())
+            this.$activeField.val(this.$placeholder.val())
     }
 
     Translatable.DEFAULTS = {
@@ -47,8 +52,9 @@
     Translatable.prototype.bindLocaleInput = function () {
         var self = this
 
-        this.$placeholder.on('input', function () {
-            self.$activeField.val(this.value)
+        this.$placeholder.on('input change', function () {
+            if (self.$activeField)
+                self.$activeField.val(this.value)
         })
     }
 
