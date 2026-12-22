@@ -12,7 +12,7 @@
             id="{{ $field->getId('placeholderField') }}"
             class="form-control field-textarea"
             name="{{ $field->getName() }}"
-            placeholder="@lang($field->placeholder)"
+            placeholder="{{ __($field->placeholder) }}"
             autocomplete="off"
             {!! $field->getAttributes() !!}
         >{{ $field->value }}</textarea>

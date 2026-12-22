@@ -14,7 +14,7 @@
             class="form-control"
             name="{{ $field->getName() }}"
             value="{{ $field->value }}"
-            placeholder="@lang($field->placeholder)"
+            placeholder="{{ __($field->placeholder) }}"
             autocomplete="off"
             {!! $field->hasAttribute('maxlength') ? '' : 'maxlength="255"' !!}
             {!! $field->getAttributes() !!}
