@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Translate\Models;
 
 use Igniter\Flame\Database\Model;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 
 /**
  * Attribute Model
@@ -16,11 +17,10 @@ use Igniter\Flame\Database\Model;
  * @property string|null $attribute
  * @mixin Model
  */
+#[Unguarded]
 class Attribute extends Model
 {
     public $table = 'igniter_translate_attributes';
-
-    protected $guarded = [];
 
     public $relation = [
         'morphTo' => [
