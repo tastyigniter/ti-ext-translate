@@ -1,78 +1,77 @@
-+function ($) {
+/*
+ * Translatable markdown editor field control
+ *
+ * Data attributes:
+ * - data-control="trlmarkdowneditor" - enables the control on the wrapper of a markdown editor
+ * - data-locale-active - the initially active locale
+ * - data-placeholder-field - selector of the editor's textarea
+ */
+;(function () {
     "use strict";
 
-    // TRLMARKDOWNEDITOR CLASS DEFINITION
-    // ============================
+    class TRLMarkdownEditor {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.markdownEditorEl = this.el.querySelector('[data-control=markdowneditor]')
+            this.markdownEditor = this.markdownEditorEl ? ti.widget.getOrCreate(this.markdownEditorEl, 'markdownEditor') : null
+            this.activeLocale = options.localeActive
 
-    var TRLMarkdownEditor = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.$markdownEditor = $('[data-control=markdowneditor]:first', this.$el)
-        this.markdownEditor = this.$markdownEditor.data('ti.markdownEditor');
+            this.init()
+        }
 
-        this.init()
+        init() {
+            this.translatable = ti.widget.getOrCreate(this.el, 'translatable')
+
+            this.onSetLocale = (event) => this.setActiveLocale(event.detail.locale, event.detail.value)
+            this.onChangeContent = (codeMirror) => this.translatable.setLocaleValue(codeMirror.getValue(), this.activeLocale)
+
+            this.el.addEventListener('ti:translatable.setLocale', this.onSetLocale)
+
+            if (this.getCodeMirror()) this.getCodeMirror().on('change', this.onChangeContent)
+
+            this.onDispose = () => this.dispose()
+            this.el.addEventListener('ti:control.dispose', this.onDispose, {once: true})
+        }
+
+        dispose() {
+            this.el.removeEventListener('ti:translatable.setLocale', this.onSetLocale)
+            if (this.getCodeMirror()) this.getCodeMirror().off('change', this.onChangeContent)
+
+            ti.widget.forget(this.el, 'trlMarkdownEditor')
+
+            this.translatable = null
+            this.markdownEditor = null
+            this.markdownEditorEl = null
+            this.el = null
+            this.options = null
+        }
+
+        getCodeMirror() {
+            return this.markdownEditor && this.markdownEditor.editor ? this.markdownEditor.editor.codemirror : null
+        }
+
+        setActiveLocale(locale, localeValue) {
+            const codeMirror = this.getCodeMirror()
+            if (!codeMirror) return
+
+            // Save the outgoing locale's content before the editor is overwritten
+            if (this.activeLocale && this.activeLocale !== locale) {
+                this.translatable.setLocaleValue(codeMirror.getValue(), this.activeLocale)
+            }
+
+            this.activeLocale = locale
+
+            if (typeof localeValue === 'string') {
+                codeMirror.setValue(localeValue)
+            }
+        }
     }
 
     TRLMarkdownEditor.DEFAULTS = {
         localeActive: 'en',
-        placeholderField: null
+        placeholderField: null,
     }
 
-    TRLMarkdownEditor.prototype.init = function () {
-        this.$el.translatable()
-
-        this.$el.on('setLocale.ti.translatable', this.onSetLocale.bind(this))
-
-        this.markdownEditor.editor.codemirror.on('change', this.onChangeContent.bind(this))
-    }
-
-    TRLMarkdownEditor.prototype.dispose = function () {
-        this.$el.off('setLocale.ti.translatable', this.onSetLocale.bind(this))
-        this.markdownEditor.editor.codemirror.off('change', this.onChangeContent.bind(this))
-
-        this.$el.removeData('ti.trlMarkdownEditor')
-
-        this.markdownEditor = null
-        this.$markdownEditor = null
-        this.$el = null
-        this.options = null
-    }
-
-    TRLMarkdownEditor.prototype.onSetLocale = function (e, locale, localeValue) {
-        if (typeof localeValue === 'string' && this.$markdownEditor.data('ti.markdownEditor')) {
-            this.markdownEditor.editor.codemirror.setValue(localeValue);
-        }
-    }
-
-    TRLMarkdownEditor.prototype.onChangeContent = function (codeMirror, changeObj) {
-        this.$el.translatable('setLocaleValue', codeMirror.getValue())
-    }
-
-    var old = $.fn.trlMarkdownEditor
-
-    $.fn.trlMarkdownEditor = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.trlMarkdownEditor')
-            var options = $.extend({}, TRLMarkdownEditor.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.trlMarkdownEditor', (data = new TRLMarkdownEditor(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.trlMarkdownEditor.Constructor = TRLMarkdownEditor;
-
-    $.fn.trlMarkdownEditor.noConflict = function () {
-        $.fn.trlMarkdownEditor = old
-        return this
-    }
-
-    $(document).render(function () {
-        $('[data-control="trlmarkdowneditor"]').trlMarkdownEditor()
-    })
-}(window.jQuery);
+    ti.widget('trlMarkdownEditor', TRLMarkdownEditor, {selector: '[data-control="trlmarkdowneditor"]'})
+})();
